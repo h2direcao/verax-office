@@ -6,7 +6,7 @@
 
 ![office map thumbnail](./office.png)
 
-Mapa compacto do escritório virtual da VERAX para [WorkAdventure](https://workadventu.re), com mesas individuais reivindicáveis, áreas por macrodepartamento, espaço de descompressão e duas salas 1:1.
+Mapa compacto do escritório virtual da VERAX para [WorkAdventure](https://workadventu.re), com cadeiras individuais reivindicáveis, áreas por macrodepartamento, espaço de descompressão e sala de reunião com áudio coletivo.
 
 📚 To understand how to use this starter kit, follow [our tutorial](https://docs.workadventu.re/map-building/tiled-editor/).
 

@@ -2,38 +2,39 @@
 
 import { bootstrapExtra } from "@workadventure/scripting-api-extra";
 
-type DeskClaim = {
+type SeatClaim = {
     name: string;
     id?: string;
 };
 
-type Desk = {
+type Seat = {
     area: string;
     label: string;
     claimKey: string;
 };
 
-const desks: Desk[] = [
-    { area: "mesa-aceleradora-01", label: "Aceleradora · Mesa 01", claimKey: "desk-aceleradora-01" },
-    { area: "mesa-aceleradora-02", label: "Aceleradora · Mesa 02", claimKey: "desk-aceleradora-02" },
-    { area: "mesa-aceleradora-03", label: "Aceleradora · Mesa 03", claimKey: "desk-aceleradora-03" },
-    { area: "mesa-juridico-01", label: "Jurídico · Mesa 01", claimKey: "desk-juridico-01" },
-    { area: "mesa-juridico-02", label: "Jurídico · Mesa 02", claimKey: "desk-juridico-02" },
-    { area: "mesa-juridico-03", label: "Jurídico · Mesa 03", claimKey: "desk-juridico-03" },
-    { area: "mesa-audiovisual-01", label: "Audiovisual · Mesa 01", claimKey: "desk-audiovisual-01" },
-    { area: "mesa-audiovisual-02", label: "Audiovisual · Mesa 02", claimKey: "desk-audiovisual-02" },
+const seats: Seat[] = [
+    { area: "cadeira-aceleradora-01", label: "Aceleradora · Cadeira 01", claimKey: "chair-aceleradora-01" },
+    { area: "cadeira-aceleradora-02", label: "Aceleradora · Cadeira 02", claimKey: "chair-aceleradora-02" },
+    { area: "cadeira-aceleradora-03", label: "Aceleradora · Cadeira 03", claimKey: "chair-aceleradora-03" },
+    { area: "cadeira-juridico-01", label: "Jurídico · Cadeira 01", claimKey: "chair-juridico-01" },
+    { area: "cadeira-juridico-02", label: "Jurídico · Cadeira 02", claimKey: "chair-juridico-02" },
+    { area: "cadeira-juridico-03", label: "Jurídico · Cadeira 03", claimKey: "chair-juridico-03" },
+    { area: "cadeira-audiovisual-01", label: "Audiovisual · Cadeira 01", claimKey: "chair-audiovisual-01" },
+    { area: "cadeira-audiovisual-02", label: "Audiovisual · Cadeira 02", claimKey: "chair-audiovisual-02" },
 ];
 
 let currentPopup: { close: () => void } | undefined;
-let currentDesk: Desk | undefined;
+let currentSeat: Seat | undefined;
+let meetingSpace: Awaited<ReturnType<typeof WA.spaces.joinSpace>> | undefined;
 
 function closePopup(): void {
     currentPopup?.close();
     currentPopup = undefined;
-    currentDesk = undefined;
+    currentSeat = undefined;
 }
 
-function asClaim(value: unknown): DeskClaim | undefined {
+function asClaim(value: unknown): SeatClaim | undefined {
     if (typeof value !== "object" || value === null || !("name" in value)) {
         return undefined;
     }
@@ -49,21 +50,21 @@ function asClaim(value: unknown): DeskClaim | undefined {
     };
 }
 
-function isOwnedByCurrentPlayer(claim: DeskClaim): boolean {
+function isOwnedByCurrentPlayer(claim: SeatClaim): boolean {
     return Boolean(WA.player.id && claim.id)
         ? claim.id === WA.player.id
         : claim.name === WA.player.name;
 }
 
-async function openDeskPopup(desk: Desk): Promise<void> {
+async function openSeatPopup(seat: Seat): Promise<void> {
     closePopup();
-    currentDesk = desk;
+    currentSeat = seat;
 
-    const claim = asClaim(WA.state.loadVariable(desk.claimKey));
+    const claim = asClaim(WA.state.loadVariable(seat.claimKey));
     const owner = claim?.name;
     const message = owner
-        ? `${desk.label}\nOcupada por ${owner}.`
-        : `${desk.label}\nMesa disponível.`;
+        ? `${seat.label}\nOcupada por ${owner}.`
+        : `${seat.label}\nCadeira disponível.`;
 
     const buttons = [] as Array<{
         label: string;
@@ -77,19 +78,19 @@ async function openDeskPopup(desk: Desk): Promise<void> {
             className: "primary",
             callback: (popup) => {
                 void (async () => {
-                    const latestClaim = asClaim(WA.state.loadVariable(desk.claimKey));
+                    const latestClaim = asClaim(WA.state.loadVariable(seat.claimKey));
                     if (latestClaim) {
                         popup.close();
-                        await openDeskPopup(desk);
+                        await openSeatPopup(seat);
                         return;
                     }
 
-                    await WA.state.saveVariable(desk.claimKey, {
+                    await WA.state.saveVariable(seat.claimKey, {
                         name: WA.player.name,
                         ...(WA.player.id ? { id: WA.player.id } : {}),
                     });
                     popup.close();
-                    await openDeskPopup(desk);
+                    await openSeatPopup(seat);
                 })();
             },
         });
@@ -99,9 +100,9 @@ async function openDeskPopup(desk: Desk): Promise<void> {
             className: "warning",
             callback: (popup) => {
                 void (async () => {
-                    await WA.state.saveVariable(desk.claimKey, undefined);
+                    await WA.state.saveVariable(seat.claimKey, undefined);
                     popup.close();
-                    await openDeskPopup(desk);
+                    await openSeatPopup(seat);
                 })();
             },
         });
@@ -113,20 +114,32 @@ async function openDeskPopup(desk: Desk): Promise<void> {
         callback: (popup) => popup.close(),
     });
 
-    currentPopup = WA.ui.openPopup(desk.area, message, buttons);
+    currentPopup = WA.ui.openPopup(seat.area, message, buttons);
 }
 
 WA.onInit().then(() => {
-    for (const desk of desks) {
-        WA.room.area.onEnter(desk.area).subscribe(() => {
-            void openDeskPopup(desk);
+    for (const seat of seats) {
+        WA.room.area.onEnter(seat.area).subscribe(() => {
+            void openSeatPopup(seat);
         });
-        WA.room.area.onLeave(desk.area).subscribe(() => {
-            if (currentDesk?.area === desk.area) {
+        WA.room.area.onLeave(seat.area).subscribe(() => {
+            if (currentSeat?.area === seat.area) {
                 closePopup();
             }
         });
     }
+
+    WA.room.area.onEnter("sala-reuniao").subscribe(() => {
+        void WA.spaces.joinSpace("verax-sala-reuniao", "everyone", ["microphoneState"])
+            .then((space) => {
+                meetingSpace = space;
+            })
+            .catch((error) => console.error("Não foi possível entrar no áudio da sala de reunião", error));
+    });
+    WA.room.area.onLeave("sala-reuniao").subscribe(() => {
+        meetingSpace?.leave();
+        meetingSpace = undefined;
+    });
 
     bootstrapExtra().then(() => {
         console.info("VERAX Office scripting ready");
